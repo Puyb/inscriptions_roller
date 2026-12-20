@@ -15,6 +15,7 @@ nav:
       - questions-supplementaires.md
       - mails.md
       - composition-page-equipe.md
+      - meetnroll.md
   - Paiements:
       - multipaiement.md
       - procedure-creation-stripe.md
