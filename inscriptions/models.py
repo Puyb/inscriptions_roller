@@ -270,6 +270,7 @@ class Edition(models.Model):
     distance            = models.DecimalField(_(u'Distance d\'un tour (en km)'), max_digits=6, decimal_places=3, blank=True, null=True)
     texte_accueil       = models.TextField(_('Texte d\'accueil'), blank=True, null=True)
     lien_externe        = models.URLField(_('Lien inscription externe'), blank=True, null=True)
+    meetnroll_uid       = models.CharField(_('uid Meet and Roll'), max_length=100, blank=True, default='', editable=False, help_text=_("Course Meet and Roll (bourse aux équipiers) liée à cette édition, renseignée par le bouton de l'admin."))
 
     TRANSPONDEUR_MODE_EQUIPE = 'equipe'
     TRANSPONDEUR_MODE_EQUIPIER = 'equipier'

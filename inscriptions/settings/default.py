@@ -224,6 +224,14 @@ FACEBOOK_APPID = ''
 
 MAX_EQUIPIERS = 8
 
+# Integration Meet and Roll (bourse aux equipiers, docs/meetnroll-integration-plan.md) :
+# inactive tant que MEETNROLL_URL et INTEGRATION_API_KEY ne sont pas definis.
+MEETNROLL_URL = ''
+INTEGRATION_API_KEY = ''
+INTEGRATION_SECRET = ''
+INTEGRATION_SECRET_ANCIENS = []
+MEETNROLL_TIMEOUT = 30
+
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",

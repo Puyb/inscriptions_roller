@@ -46,6 +46,11 @@ services:
       LOCAL_SETTINGS: ".docker"
       TURNSTILE_SITEKEY: ""
       TURNSTILE_SECRET: ""
+      # Integration Meet and Roll (a definir dans .env, non versionne) ; vide = inactive.
+      MEETNROLL_URL: "${MEETNROLL_URL:-}"
+      INTEGRATION_API_KEY: "${INTEGRATION_API_KEY:-}"
+      INTEGRATION_SECRET: "${INTEGRATION_SECRET:-}"
+      INTEGRATION_SECRET_ANCIENS: "${INTEGRATION_SECRET_ANCIENS:-}"
     depends_on:
       - db
       - redis

@@ -22,6 +22,11 @@ SERVER_EMAIL = os.environ.get('SERVER_EMAIL', '')
 
 CONTACT_MAIL = os.environ.get('CONTACT_MAIL', '')
 
+MEETNROLL_URL = os.environ.get('MEETNROLL_URL', '').rstrip('/')
+INTEGRATION_API_KEY = os.environ.get('INTEGRATION_API_KEY', '')
+INTEGRATION_SECRET = os.environ.get('INTEGRATION_SECRET', '')
+INTEGRATION_SECRET_ANCIENS = [s for s in os.environ.get('INTEGRATION_SECRET_ANCIENS', '').split(',') if s]
+
 if DEBUG:
     INSTALLED_APPS.append('debug_toolbar')
     INSTALLED_APPS.append('django_extensions')
