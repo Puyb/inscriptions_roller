@@ -1,0 +1,100 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+{# Etape de selection des categories avant creation / mise a jour de la bourse Meet and Roll (CourseAdminSite.meetnroll) #}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" type="text/css" href="{% static "admin/css/forms.css" %}" />
+<style>
+#meetnroll-categories { width: 100%; }
+#meetnroll-categories td, #meetnroll-categories th { vertical-align: middle; }
+#meetnroll-categories .action-checkbox { width: 1.5em; text-align: center; }
+#meetnroll-categories label { display: block; cursor: pointer; font-weight: bold; }
+#meetnroll-categories .description { color: var(--body-quiet-color); }
+#meetnroll-categories tbody tr:has(input:checked) { background: var(--selected-row); }
+.meetnroll-actions { margin: 0 0 10px; }
+</style>
+{% endblock %}
+
+{% block coltype %}colM{% endblock %}
+
+{% block bodyclass %}{{ block.super }} change-form{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'course:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<form method="post" action="{% url 'course:course_meetnroll' %}">{% csrf_token %}
+    <fieldset class="module aligned">
+        <h2>{% if edition.meetnroll_uid %}{% trans "Mettre à jour la bourse aux équipiers" %}{% else %}{% trans "Ouvrir une bourse aux équipiers" %}{% endif %}</h2>
+        <div class="description">
+            <p>{% blocktrans %}Choisissez les catégories proposées sur Meet and Roll : les équipiers et les équipes ne pourront publier d'annonce que dans ces catégories.{% endblocktrans %}</p>
+            {% if edition.meetnroll_uid %}
+            <p>{% blocktrans %}Une catégorie décochée est retirée de la bourse, sauf si des annonces l'utilisent déjà : elle est alors conservée et un avertissement vous l'indique.{% endblocktrans %}</p>
+            {% if url_gestion %}<p><a href="{{ url_gestion }}" target="_blank" rel="noopener">{% trans "Voir la bourse sur Meet and Roll" %} ↗</a></p>{% endif %}
+            {% endif %}
+            <p>{% blocktrans %}Votre choix est mémorisé pour les prochaines mises à jour.{% endblocktrans %}</p>
+        </div>
+    </fieldset>
+
+    {% if categories %}
+    <div class="module">
+        <p class="meetnroll-actions">
+            <a href="#" data-cocher="1">{% trans "Tout cocher" %}</a> ·
+            <a href="#" data-cocher="">{% trans "Tout décocher" %}</a>
+        </p>
+        <table id="meetnroll-categories">
+            <thead>
+                <tr>
+                    <th class="action-checkbox"></th>
+                    <th>{% trans "Catégorie" %}</th>
+                    <th>{% trans "Équipiers" %}</th>
+                    <th>{% trans "Âge minimum" %}</th>
+                    <th>{% trans "Sexe" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for categorie in categories %}
+                <tr>
+                    <td class="action-checkbox">
+                        <input type="checkbox" name="categories" value="{{ categorie.id }}" id="categorie-{{ categorie.id }}"{% if categorie.meetnroll %} checked{% endif %}>
+                    </td>
+                    <td>
+                        <label for="categorie-{{ categorie.id }}">{{ categorie.code }} · {{ categorie.nom }}</label>
+                        {% if categorie.description %}<div class="description">{{ categorie.description|truncatewords:25 }}</div>{% endif %}
+                    </td>
+                    <td>{% if categorie.min_equipiers == categorie.max_equipiers %}{{ categorie.min_equipiers }}{% else %}{{ categorie.min_equipiers }} à {{ categorie.max_equipiers }}{% endif %}</td>
+                    <td>{{ categorie.min_age|default_if_none:"" }}</td>
+                    <td>{{ categorie.get_sexe_display }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="errornote">{% trans "Cette édition n'a aucune catégorie : créez-en avant d'ouvrir la bourse." %}</p>
+    {% endif %}
+
+    <div class="submit-row">
+        {% if categories %}
+        <input type="submit" class="default" value="{% if edition.meetnroll_uid %}{% trans "Mettre à jour la bourse Meet and Roll" %}{% else %}{% trans "Créer la bourse Meet and Roll" %}{% endif %}">
+        {% endif %}
+        <a href="{% url 'course:index' %}" class="closelink">{% trans "Annuler" %}</a>
+    </div>
+</form>
+</div>
+<script>
+document.querySelectorAll('.meetnroll-actions a').forEach(function (lien) {
+    lien.addEventListener('click', function (e) {
+        e.preventDefault();
+        document.querySelectorAll('#meetnroll-categories input[name=categories]').forEach(function (c) {
+            c.checked = !!lien.dataset.cocher;
+        });
+    });
+});
+</script>
+{% endblock %}

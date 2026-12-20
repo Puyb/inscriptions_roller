@@ -15,7 +15,7 @@ from django.test import override_settings
 from inscriptions import meetnroll
 from inscriptions.factories import CategorieFactory, CourseEntiteFactory, CourseFactory, VilleFactory
 from inscriptions.forms import EditionForm
-from inscriptions.models import Accreditation, Edition
+from inscriptions.models import Accreditation, Categorie, Edition
 from inscriptions.tests.base import BaseTestCase
 
 ACTIVE = override_settings(MEETNROLL_URL='https://meet.test', INTEGRATION_API_KEY='cle-test')
@@ -73,6 +73,12 @@ class MessageTest(Donnees):
         self.assertNotIn('validation', str(message))
         self.assertNotIn('prices', str(message))
 
+    def test_categories_non_choisies_exclues(self):
+        CategorieFactory(course=self.edition, code='MIX')
+        CategorieFactory(course=self.edition, code='FEM', meetnroll=False)
+        message = meetnroll.message_course(self.edition, self.user)
+        self.assertEqual([c['code'] for c in message['categories']], ['MIX'])
+
     def test_course_non_activee(self):
         self.course.active = False
         self.course.save()
@@ -117,6 +123,7 @@ class ValidationTest(Donnees):
             ({**self.message(), 'email_invitation': ''}, 'adresse e-mail'),
             ({**self.message(), 'date_fermeture_inscriptions': '2026-06-02'},
              'doit précéder'),
+            ({**self.message(), 'categories': []}, 'au moins une catégorie'),
         ]
         for message, attendu in cas:
             with self.subTest(attendu=attendu):
@@ -211,25 +218,68 @@ class VueTest(Donnees):
         self.client.cookies['course_uid'] = self.edition.key
         self.client.cookies['course_id'] = str(self.edition.id)
         self.page = '/course/'
+        self.mix = CategorieFactory(course=self.edition, code='MIX')
+        self.fem = CategorieFactory(course=self.edition, code='FEM')
+
+    def envoyer(self, *categories):
+        """POST de l'etape de selection ; toutes les categories par defaut."""
+        categories = categories or (self.mix, self.fem)
+        return self.client.post(VUE, {'categories': [c.id for c in categories]})
+
+    def envoyees(self, request):
+        return [c['code'] for c in request.call_args.kwargs['json']['categories']]
 
     def messages(self, reponse):
         return [(m.level_tag, str(m)) for m in get_messages(reponse.wsgi_request)]
 
     def test_integration_inactive(self, request):
-        self.assertEqual(self.client.post(VUE).status_code, 404)
+        self.assertEqual(self.envoyer().status_code, 404)
+        self.assertEqual(self.client.get(VUE).status_code, 404)
         page = self.client.get(self.page)
         self.assertNotContains(page, 'Meet and Roll')
         request.assert_not_called()
 
     @ACTIVE
-    def test_get_refuse(self, request):
-        self.assertEqual(self.client.get(VUE).status_code, 405)
+    def test_page_de_selection(self, request):
+        Categorie.objects.filter(pk=self.fem.pk).update(meetnroll=False)
+        page = self.client.get(VUE)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Ouvrir une bourse aux équipiers')
+        self.assertContains(page, 'Créer la bourse Meet and Roll')
+        self.assertContains(page, 'value="%d" id="categorie-%d" checked' % (self.mix.id, self.mix.id))
+        self.assertContains(page, 'value="%d" id="categorie-%d">' % (self.fem.id, self.fem.id))
+        Edition.objects.filter(pk=self.edition.pk).update(meetnroll_uid='6hdp-2026')
+        page = self.client.get(VUE)
+        self.assertContains(page, 'Mettre à jour la bourse Meet and Roll')
+        self.assertContains(page, 'est retirée de la bourse')
+        self.assertContains(page, 'href="https://meet.test/mes-courses/6hdp-2026"')
+        request.assert_not_called()
+
+    @ACTIVE
+    def test_selection_partielle_memorisee(self, request):
+        request.return_value = creee()
+        reponse_post = self.envoyer(self.fem)
+        self.assertRedirects(reponse_post, self.page, fetch_redirect_response=False)
+        self.assertEqual(self.envoyees(request), ['FEM'])
+        self.assertEqual(list(self.edition.categories.filter(meetnroll=True)), [self.fem])
+        request.return_value = reponse(200, {'uid': '6hdp-2026', 'url': 'https://meet.test/courses/6hdp-2026',
+                                             'statut': 'mise_a_jour', 'categories_orphelines': []})
+        self.envoyer(self.mix, self.fem)
+        self.assertEqual(self.envoyees(request), ['MIX', 'FEM'])
+
+    @ACTIVE
+    def test_aucune_categorie_choisie(self, request):
+        autre = CategorieFactory(code='AUTRE')  # categorie d'une autre edition : ignoree
+        reponse_post = self.client.post(VUE, {'categories': [autre.id, 'x']})
+        self.assertRedirects(reponse_post, VUE, fetch_redirect_response=False)
+        self.assertIn('au moins une catégorie', self.messages(reponse_post)[0][1])
+        self.assertEqual(self.edition.categories.filter(meetnroll=False).count(), 0)
         request.assert_not_called()
 
     @ACTIVE
     def test_accreditation_sans_role(self, request):
         Accreditation.objects.filter(user=self.user).update(role='')
-        reponse = self.client.post(VUE)
+        reponse = self.envoyer()
         self.assertEqual(reponse.status_code, 302)
         self.assertIn('login', reponse['Location'])
         request.assert_not_called()
@@ -237,7 +287,7 @@ class VueTest(Donnees):
     @ACTIVE
     def test_creation_par_un_organisateur(self, request):
         request.return_value = creee(statut='invitation_envoyee', uid='6hdp-2026')
-        reponse = self.client.post(VUE)
+        reponse = self.envoyer()
         self.assertRedirects(reponse, self.page, fetch_redirect_response=False)
         messages = self.messages(reponse)
         self.assertEqual(messages[0][0], 'success')
@@ -251,7 +301,7 @@ class VueTest(Donnees):
         self.course.active = False
         self.course.save()
         request.return_value = creee()
-        messages = self.messages(self.client.post(VUE))
+        messages = self.messages(self.envoyer())
         self.assertIn('Vous en êtes propriétaire', messages[0][1])
         self.assertTrue(any("validation par l'administrateur" in t for _n, t in messages))
 
@@ -260,7 +310,7 @@ class VueTest(Donnees):
         request.return_value = reponse(200, {'uid': 'x', 'url': 'https://meet.test/courses/x',
                                              'statut': 'mise_a_jour',
                                              'categories_orphelines': ['FEM', 'VET']})
-        messages = self.messages(self.client.post(VUE))
+        messages = self.messages(self.envoyer())
         self.assertIn('mise à jour', messages[0][1])
         self.assertIn(('warning', 'Catégories conservées sur Meet and Roll car utilisées par '
                                   'des annonces : FEM, VET.'), messages)
@@ -270,7 +320,9 @@ class VueTest(Donnees):
     def test_erreur_affichee(self, request):
         request.return_value = reponse(400, {'erreur': 'validation',
                                              'detail': {'nom': ['<b>Trop long</b>']}})
-        messages = self.messages(self.client.post(VUE))
+        reponse_post = self.envoyer()
+        self.assertRedirects(reponse_post, VUE, fetch_redirect_response=False)
+        messages = self.messages(reponse_post)
         self.assertEqual(messages[0][0], 'error')
         self.assertIn('<li>Nom : &lt;b&gt;Trop long&lt;/b&gt;</li>', messages[0][1])
 
@@ -279,7 +331,7 @@ class VueTest(Donnees):
         racine = User.objects.create_superuser('root', 'root@example.com', 'pass1234')
         self.client.force_login(racine)
         request.return_value = creee()
-        self.client.post(VUE)
+        self.envoyer()
         self.assertEqual(request.call_args.kwargs['json']['email_invitation'], 'root@example.com')
 
     @ACTIVE
@@ -287,14 +339,17 @@ class VueTest(Donnees):
         self.edition.date = date.today() - timedelta(days=1)
         self.edition.date_fermeture = self.edition.date
         self.edition.save()
-        messages = self.messages(self.client.post(VUE))
+        messages = self.messages(self.envoyer())
         self.assertIn('passée', messages[0][1])
+        reponse_get = self.client.get(VUE)
+        self.assertRedirects(reponse_get, self.page, fetch_redirect_response=False)
         request.assert_not_called()
 
     @ACTIVE
     def test_boutons_du_tableau_de_bord(self, request):
         page = self.client.get(self.page)
         self.assertContains(page, 'Ouvrir une bourse aux équipiers (Meet and Roll)')
+        self.assertContains(page, 'href="%s"' % VUE)
         self.assertNotContains(page, 'Voir sur Meet and Roll')
         Edition.objects.filter(pk=self.edition.pk).update(meetnroll_uid='6hdp-2026')
         page = self.client.get(self.page)

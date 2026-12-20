@@ -641,6 +641,10 @@ class Categorie(models.Model):
         _(u"Nombre de transpondeurs (par équipe ou par équipier selon le mode de la course)"),
         default=1)
     couleur_dossard = models.CharField(_(u'Couleur du dossard'), max_length=30, default='black', blank=True)
+    meetnroll       = models.BooleanField(
+        _('Envoyée à Meet and Roll'), default=True, editable=False,
+        help_text="Catégorie proposée dans la bourse aux équipiers Meet and Roll, choisie à l'étape "
+                  "de sélection avant chaque envoi (vue /course/meetnroll/).")
 
     def __str__(self):
         return self.code

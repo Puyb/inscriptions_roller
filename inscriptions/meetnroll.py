@@ -120,8 +120,9 @@ def _absolue(chemin):
 
 
 def message_course(edition, user):
-    """Corps du PUT /courses/<cle> : l'edition, sa course et ses categories. Jamais la fonction
-    de validation JavaScript, les prix, les dossards ni les transpondeurs."""
+    """Corps du PUT /courses/<cle> : l'edition, sa course et les categories choisies a l'etape
+    de selection (`Categorie.meetnroll`). Jamais la fonction de validation JavaScript, les prix,
+    les dossards ni les transpondeurs."""
     course = edition.course
     logo = edition.logo or course.logo
     return {
@@ -148,7 +149,7 @@ def message_course(edition, user):
                 'max_equipiers': categorie.max_equipiers,
                 'min_age': categorie.min_age,
                 'sexe': categorie.sexe or '',
-            } for categorie in edition.categories.order_by('id')
+            } for categorie in edition.categories.filter(meetnroll=True).order_by('id')
         ],
     }
 
@@ -160,6 +161,8 @@ def valider_message(message):
     if not message['email_invitation']:
         erreurs.append("Renseignez une adresse e-mail sur votre compte enduroller : "
                        "l'invitation Meet and Roll y sera envoyée.")
+    if not message['categories']:
+        erreurs.append('Sélectionnez au moins une catégorie à proposer dans la bourse.')
     if message['date_fermeture_inscriptions'] > message['date_course']:
         erreurs.append("La date de fermeture des inscriptions doit précéder la date de la course.")
     vus = set()

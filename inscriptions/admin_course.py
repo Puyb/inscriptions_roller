@@ -94,23 +94,42 @@ class CourseAdminSite(admin.sites.AdminSite):
         return urls
 
     def meetnroll(self, request):
-        """Cree ou met a jour la bourse Meet and Roll de l'edition courante (POST), puis
-        revient sur le tableau de bord. Spec : docs/meetnroll-integration-plan.md."""
+        """Bourse Meet and Roll de l'edition courante. GET : etape de selection des categories a
+        proposer (choix precedent pre-coche, toutes a la creation). POST : memorise la selection
+        (`Categorie.meetnroll`), cree ou met a jour la bourse, puis revient sur le tableau de bord
+        (sur la selection en cas d'erreur). Spec : docs/meetnroll-integration-plan.md."""
         from . import meetnroll
         if not meetnroll.integration_active():
             raise Http404
-        if request.method != 'POST':
-            return HttpResponseNotAllowed(['POST'])
+        if request.method not in ('GET', 'POST'):
+            return HttpResponseNotAllowed(['GET', 'POST'])
+        request.current_app = self.name
         try:
             edition = getCourse(request)
         except Edition.DoesNotExist:
             raise Http404
         if not (request.user.is_superuser or est_organisateur(request.user, edition.key)):
             raise PermissionDenied
-        retour = redirect('%s:index' % self.name)
+        tableau_de_bord = redirect('%s:index' % self.name)
         if not meetnroll.bouton_visible(edition, request.user):
             messages.error(request, "Cette édition est passée : la bourse Meet and Roll ne peut plus être mise à jour.")
-            return retour
+            return tableau_de_bord
+        categories = list(edition.categories.order_by('id'))
+        if request.method == 'GET':
+            return TemplateResponse(request, 'admin/meetnroll_categories.html', dict(
+                self.each_context(request),
+                title="Bourse aux équipiers Meet and Roll",
+                edition=edition,
+                categories=categories,
+                url_gestion=meetnroll.url_gestion(edition),
+            ))
+        choisies = {c.id for c in categories if str(c.id) in request.POST.getlist('categories')}
+        if not choisies:
+            messages.error(request, 'Sélectionnez au moins une catégorie à proposer dans la bourse.')
+            return redirect('%s:course_meetnroll' % self.name)
+        edition.categories.filter(id__in=choisies).update(meetnroll=True)
+        edition.categories.exclude(id__in=choisies).update(meetnroll=False)
+        retour = redirect('%s:course_meetnroll' % self.name)
         try:
             resultat = meetnroll.synchroniser_course(edition, request.user)
         except meetnroll.ErreurMeetnroll as erreur:
@@ -140,7 +159,7 @@ class CourseAdminSite(admin.sites.AdminSite):
         if resultat['orphelines']:
             messages.warning(request, 'Catégories conservées sur Meet and Roll car utilisées par des annonces : %s.'
                              % ', '.join(resultat['orphelines']))
-        return retour
+        return tableau_de_bord
 
     def course_choose(self, request):
         request.current_app = self.name

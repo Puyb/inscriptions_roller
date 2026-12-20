@@ -56,8 +56,13 @@ n'y est nécessaire**, sauf les deux petites propositions du §7.
 
 1. Sur le tableau de bord de `/course/`, section « Réglage de la course », l'organisateur voit
    le bouton **« Ouvrir une bourse aux équipiers (Meet and Roll) »**.
-2. Au clic (POST), enduroller envoie l'édition et ses catégories à Meet and Roll, puis revient
-   sur le tableau de bord avec un message :
+2. Le bouton mène à une **étape de sélection des catégories** (`/course/meetnroll/`) : la
+   liste des catégories de l'édition, cochées par défaut à la création, avec le choix
+   précédent pré-coché pour une mise à jour (mémorisé dans `Categorie.meetnroll`). Au moins
+   une catégorie doit être cochée.
+3. À la validation (POST), enduroller envoie l'édition et les catégories choisies à Meet and
+   Roll, puis revient sur le tableau de bord avec un message (sur l'étape de sélection en cas
+   d'erreur) :
    - création, compte existant : « Bourse créée sur Meet and Roll. Vous en êtes propriétaire :
      [Gérer la bourse] » ;
    - création, sans compte : « Bourse créée. Un e-mail d'invitation a été envoyé à
@@ -67,10 +72,11 @@ n'y est nécessaire**, sauf les deux petites propositions du §7.
      validation par l'administrateur de Meet and Roll. » ;
    - dans tous les cas : « Pensez à la publier depuis Meet and Roll, et à compléter l'âge
      maximum, les patins et l'épreuve des catégories si nécessaire. »
-3. Le bouton devient alors **« Mettre à jour la bourse Meet and Roll »**, et un lien
+4. Le bouton devient alors **« Mettre à jour la bourse Meet and Roll »**, et un lien
    **« Voir sur Meet and Roll ↗ »** apparaît (nouvel onglet), qui pointe vers l'espace de
    gestion de la course (voir §5.4).
-4. Un nouveau clic renvoie les données à jour. Les catégories orphelines sont signalées par
+5. Un nouveau passage par l'étape de sélection renvoie les données à jour ; une catégorie
+   décochée est retirée de la bourse. Les catégories orphelines sont signalées par
    un avertissement : « Catégories conservées sur Meet and Roll car utilisées par des
    annonces : X, Y. »
 
@@ -160,7 +166,7 @@ def url_gestion(edition) / url_publique(edition) -> str | None
 | `date_age` | `edition.date_age` ou `null` | |
 | `enduroller_active` | `course.active` | La Course, pas l'Edition |
 | `email_invitation` | `request.user.email` | Voir Q2 |
-| `categories` | `edition.categories.order_by('id')` | Voir ci-dessous |
+| `categories` | `edition.categories.filter(meetnroll=True).order_by('id')` (étape de sélection) | Voir ci-dessous |
 
 Pour chaque catégorie : `code`, `nom`, `description or ''`, `min_equipiers`, `max_equipiers`,
 `min_age` et `sexe`, avec les mêmes choix `H`, `F`, `HX`, `FX`, `X` et `''` des deux côtés.
@@ -185,30 +191,34 @@ Si un contrôle échoue, rien n'est envoyé et les messages s'affichent dans l'a
 
 ### 5.4 Vue et bouton (admin `/course/`)
 
-- La route `re_path(r'^meetnroll/$', self.admin_view(self.meetnroll_synchroniser),
+- La route `re_path(r'^meetnroll/$', self.admin_view(self.meetnroll),
   name='course_meetnroll')` est ajoutée dans `CourseAdminSite.get_urls()`.
 - La vue :
-  - accepte **POST uniquement**, avec le CSRF de l'admin ;
+  - en **GET**, affiche l'étape de sélection des catégories (`admin/meetnroll_categories.html`,
+    ajoutée le 2026-12-21) : cases pré-cochées d'après `Categorie.meetnroll` (booléen, vrai
+    par défaut, non éditable dans le formulaire des catégories, recopié avec les catégories
+    lors de la création d'une édition depuis une précédente) ;
+  - en **POST** (CSRF de l'admin), lit `categories` (identifiants, ceux d'une autre édition
+    sont ignorés), refuse une sélection vide, enregistre `Categorie.meetnroll` puis
+    synchronise ;
   - travaille sur l'édition du cookie (`getCourse(request)`), comme les autres vues de
     `CourseAdminSite` ;
   - est réservée à `request.user.is_superuser or est_organisateur(request.user, edition.key)`.
     Sinon, `PermissionDenied`. Elle répond 404 si l'intégration est inactive ;
   - appelle `synchroniser_course`, ajoute les messages (`messages.success`, `warning`
-    ou `error`) et redirige vers le tableau de bord (`course:index`).
+    ou `error`) et redirige vers le tableau de bord (`course:index`), ou vers l'étape de
+    sélection en cas d'erreur.
 - Le bouton se place dans le tableau de bord (`admin/dashboard.html`, section « Réglage de
   la course », contexte ajouté par `CourseAdminSite.index`), si l'intégration est active
   (il était d'abord dans les outils de `edition/change_form.html`, déplacé le 2026-12-20) :
-  - un petit `<form method="post">` avec le bouton « Ouvrir une bourse… » ou « Mettre à
-    jour… » ;
+  - une tuile « Ouvrir une bourse… » ou « Mettre à jour… », lien vers l'étape de sélection ;
   - si `meetnroll_uid` est renseigné, un lien `target="_blank" rel="noopener"` « Voir sur Meet
     and Roll ↗ » vers **`MEETNROLL_URL/mes-courses/<uid>`**. La page publique
     `/courses/<uid>` répond 404 tant que la course n'est pas activée **et** publiée ; le lien de
     gestion, lui, fonctionne dès que l'organisateur est connecté comme propriétaire (sinon,
     Meet and Roll lui demande de se connecter par code e-mail).
-- Le contexte du gabarit reçoit `meetnroll_actif` et `meetnroll_url_gestion` via
-  `CourseAdmin.change_view(extra_context=…)`.
-- Une ligne « Bourse aux équipiers : Voir sur Meet and Roll » peut aussi être ajoutée au
-  tableau de bord de l'édition, si l'édition est liée (optionnel).
+- Le contexte du gabarit reçoit `meetnroll_bouton`, `meetnroll_uid` et
+  `meetnroll_url_gestion` via `CourseAdminSite.index(extra_context=…)`.
 
 ### 5.5 Durée de l'appel
 

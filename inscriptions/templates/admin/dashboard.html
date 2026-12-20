@@ -254,12 +254,10 @@ location.href = "choose/";
                         <label>{% blocktrans %}Questions supplémentaires{% endblocktrans %}</label>
                     </a>
                     {% if meetnroll_bouton %}
-                    <form method="post" action="{% url 'course:course_meetnroll' %}" class="meetnroll-form">{% csrf_token %}
-                        <button type="submit">
-                            <i class="fa fa-users"></i><br />
-                            <label>{% if meetnroll_uid %}{% trans "Mettre à jour la bourse Meet and Roll" %}{% else %}{% trans "Ouvrir une bourse aux équipiers (Meet and Roll)" %}{% endif %}</label>
-                        </button>
-                    </form>
+                    <a href="{% url 'course:course_meetnroll' %}">
+                        <i class="fa fa-users"></i><br />
+                        <label>{% if meetnroll_uid %}{% trans "Mettre à jour la bourse Meet and Roll" %}{% else %}{% trans "Ouvrir une bourse aux équipiers (Meet and Roll)" %}{% endif %}</label>
+                    </a>
                     {% endif %}
                     {% if meetnroll_url_gestion %}
                     <a href="{{ meetnroll_url_gestion }}" target="_blank" rel="noopener">
