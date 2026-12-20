@@ -13,12 +13,20 @@ form .aligned p { font-size: 12px; margin-top: -1px; }
 .dashboard #content { width: auto; }
 .dashboard .module.summary tr th { word-break: normal }
 .dashboard .module.icons label { color: var(--body-fg); }
-.dashboard .module.icons .meetnroll-form { display: inline; margin: 0; }
+/* bouton Meet and Roll (POST) : meme rendu que les tuiles <a> (static/src/less/admin.less) */
+.dashboard .module.icons .meetnroll-form { display: block; float: left; margin: 0; }
 .dashboard .module.icons .meetnroll-form button {
-    display: inline; padding: 0; border: 0; background: none; cursor: pointer;
-    font: inherit; color: var(--link-fg); text-align: inherit;
+    display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+    cursor: pointer; text-align: center; line-height: inherit; font: inherit;
+    color: var(--link-fg); text-transform: none; letter-spacing: normal;
 }
-.dashboard .module.icons .meetnroll-form button label { cursor: pointer; }
+.dashboard .module.icons .meetnroll-form button:hover,
+.dashboard .module.icons .meetnroll-form button:focus { color: var(--link-hover-color); background: none; }
+.dashboard .module.icons .meetnroll-form button > .fa { font-size: 50px; }
+.dashboard .module.icons .meetnroll-form button > label {
+    font-family: "Lucida Grande", Verdana, Arial, sans-serif;
+    font-weight: bold; font-size: 12px; color: var(--body-fg); cursor: pointer;
+}
 
 #equipier_set-group .add-row { display: none !important; }
 #equipier_set-group h3 .delete { display: none !important; }
