@@ -5,7 +5,8 @@ from inscriptions.models import *
 from django.urls import re_path
 from django.contrib import admin
 from django.forms import CharField, HiddenInput
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed
+from django.utils.html import format_html, format_html_join
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect
 from django.template import Template, Context
@@ -87,9 +88,59 @@ class CourseAdminSite(admin.sites.AdminSite):
             re_path(r'^inscriptions/paiement/search/equipe/$', self.admin_view(self.paiement_search_equipe), name='paiement_search_equipe'),
             re_path(r'^inscriptions/categorie/test/$', self.admin_view(self.test_categories), name='test_categories'),
             re_path(r'^stats/$', self.admin_view(self.stats), name='course_stats'),
+            re_path(r'^meetnroll/$', self.admin_view(self.meetnroll), name='course_meetnroll'),
             re_path(r'^stats/(?P<course_uid>[^/]+/[^/]+)/$', self.admin_view(self.get_stats_api), name='course_stats_api'),
         ] + super().get_urls()
         return urls
+
+    def meetnroll(self, request):
+        """Cree ou met a jour la bourse Meet and Roll de l'edition courante (POST), puis
+        revient sur les reglages de l'edition. Spec : docs/meetnroll-integration-plan.md."""
+        from . import meetnroll
+        if not meetnroll.integration_active():
+            raise Http404
+        if request.method != 'POST':
+            return HttpResponseNotAllowed(['POST'])
+        try:
+            edition = getCourse(request)
+        except Edition.DoesNotExist:
+            raise Http404
+        if not (request.user.is_superuser or est_organisateur(request.user, edition.key)):
+            raise PermissionDenied
+        retour = redirect('%s:inscriptions_edition_change' % self.name, edition.pk)
+        if not meetnroll.bouton_visible(edition, request.user):
+            messages.error(request, "Cette édition est passée : la bourse Meet and Roll ne peut plus être mise à jour.")
+            return retour
+        try:
+            resultat = meetnroll.synchroniser_course(edition, request.user)
+        except meetnroll.ErreurMeetnroll as erreur:
+            messages.error(request, format_html(
+                '{}{}', erreur.message,
+                format_html('<ul>{}</ul>', format_html_join('', '<li>{}</li>', ((d, ) for d in erreur.details)))
+                if erreur.details else ''))
+            return retour
+        lien = meetnroll.url_gestion(edition)
+        if resultat['statut'] == 'invitation_envoyee':
+            messages.success(request, format_html(
+                "Bourse créée sur Meet and Roll. Un e-mail d'invitation a été envoyé à {} : créez votre compte "
+                "Meet and Roll avec cette adresse pour en prendre possession, puis "
+                '<a href="{}" target="_blank" rel="noopener">gérez la bourse</a>.', resultat['email'], lien))
+        elif resultat['creee']:
+            messages.success(request, format_html(
+                'Bourse créée sur Meet and Roll. Vous en êtes propriétaire : '
+                '<a href="{}" target="_blank" rel="noopener">gérer la bourse</a>.', lien))
+        else:
+            messages.success(request, format_html(
+                'Bourse Meet and Roll mise à jour : <a href="{}" target="_blank" rel="noopener">la voir</a>.', lien))
+        if resultat['creee']:
+            if not resultat['active']:
+                messages.info(request, "Elle sera visible après validation par l'administrateur de Meet and Roll.")
+            messages.info(request, "Pensez à la publier depuis Meet and Roll, et à compléter si besoin l'âge maximum, "
+                                   "les patins et l'épreuve des catégories.")
+        if resultat['orphelines']:
+            messages.warning(request, 'Catégories conservées sur Meet and Roll car utilisées par des annonces : %s.'
+                             % ', '.join(resultat['orphelines']))
+        return retour
 
     def course_choose(self, request):
         request.current_app = self.name
@@ -1248,6 +1299,15 @@ class CourseAdmin(admin.ModelAdmin):
 
     def changelist_view(self, request):
         return self.change_view(request, str(self.get_queryset(request)[0].id))
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        from . import meetnroll
+        extra_context = dict(extra_context or {})
+        edition = self.get_object(request, object_id)
+        if edition is not None and meetnroll.integration_active():
+            extra_context['meetnroll_bouton'] = meetnroll.bouton_visible(edition, request.user)
+            extra_context['meetnroll_url_gestion'] = meetnroll.url_gestion(edition)
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def course_pour_nouvelle_edition(self, request):
         """Course parente d'une nouvelle edition (`?course=<uid>`), ou None pour creer
