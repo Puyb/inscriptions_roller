@@ -18,33 +18,6 @@
 {% else %}{{ block.super }}{% endif %}
 {% endblock %}
 
-{% block object-tools-items %}
-{% if original and meetnroll_bouton %}
-<li>
-    <form method="post" action="{% url 'course:course_meetnroll' %}" class="meetnroll-form">{% csrf_token %}
-        <button type="submit">{% if original.meetnroll_uid %}{% trans "Mettre à jour la bourse Meet and Roll" %}{% else %}{% trans "Ouvrir une bourse aux équipiers (Meet and Roll)" %}{% endif %}</button>
-    </form>
-</li>
-{% endif %}
-{% if original and meetnroll_url_gestion %}
-<li><a href="{{ meetnroll_url_gestion }}" target="_blank" rel="noopener" class="meetnroll-lien">{% trans "Voir sur Meet and Roll" %} ↗</a></li>
-{% endif %}
-{{ block.super }}
-{% endblock %}
-
-{% block extrastyle %}
-{{ block.super }}
-<style>
-.object-tools .meetnroll-form { margin: 0; }
-.object-tools .meetnroll-form button {
-    display: block; float: left; padding: 3px 12px; border: 0; border-radius: 15px; cursor: pointer;
-    background: var(--object-tools-bg); color: var(--object-tools-fg);
-    font-weight: 400; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.5px;
-}
-.object-tools .meetnroll-form button:hover { background-color: var(--object-tools-hover-bg); }
-</style>
-{% endblock %}
-
 {% block content %}
 {{ block.super }}
 {% if original %}

@@ -95,7 +95,7 @@ class CourseAdminSite(admin.sites.AdminSite):
 
     def meetnroll(self, request):
         """Cree ou met a jour la bourse Meet and Roll de l'edition courante (POST), puis
-        revient sur les reglages de l'edition. Spec : docs/meetnroll-integration-plan.md."""
+        revient sur le tableau de bord. Spec : docs/meetnroll-integration-plan.md."""
         from . import meetnroll
         if not meetnroll.integration_active():
             raise Http404
@@ -107,7 +107,7 @@ class CourseAdminSite(admin.sites.AdminSite):
             raise Http404
         if not (request.user.is_superuser or est_organisateur(request.user, edition.key)):
             raise PermissionDenied
-        retour = redirect('%s:inscriptions_edition_change' % self.name, edition.pk)
+        retour = redirect('%s:index' % self.name)
         if not meetnroll.bouton_visible(edition, request.user):
             messages.error(request, "Cette édition est passée : la bourse Meet and Roll ne peut plus être mise à jour.")
             return retour
@@ -773,6 +773,22 @@ class CourseAdminSite(admin.sites.AdminSite):
 
     index_template = 'admin/dashboard.html'
 
+    def index(self, request, extra_context=None):
+        """Tableau de bord : ajoute les boutons Meet and Roll de l'edition courante
+        (section « Reglage de la course »)."""
+        from . import meetnroll
+        extra_context = dict(extra_context or {})
+        if meetnroll.integration_active() and 'course_uid' in request.COOKIES:
+            try:
+                edition = getCourse(request)
+            except Edition.DoesNotExist:
+                edition = None
+            if edition is not None:
+                extra_context['meetnroll_bouton'] = meetnroll.bouton_visible(edition, request.user)
+                extra_context['meetnroll_url_gestion'] = meetnroll.url_gestion(edition)
+                extra_context['meetnroll_uid'] = edition.meetnroll_uid
+        return super().index(request, extra_context)
+
 
 site = CourseAdminSite(name='course')
 
@@ -1299,15 +1315,6 @@ class CourseAdmin(admin.ModelAdmin):
 
     def changelist_view(self, request):
         return self.change_view(request, str(self.get_queryset(request)[0].id))
-
-    def change_view(self, request, object_id, form_url='', extra_context=None):
-        from . import meetnroll
-        extra_context = dict(extra_context or {})
-        edition = self.get_object(request, object_id)
-        if edition is not None and meetnroll.integration_active():
-            extra_context['meetnroll_bouton'] = meetnroll.bouton_visible(edition, request.user)
-            extra_context['meetnroll_url_gestion'] = meetnroll.url_gestion(edition)
-        return super().change_view(request, object_id, form_url, extra_context)
 
     def course_pour_nouvelle_edition(self, request):
         """Course parente d'une nouvelle edition (`?course=<uid>`), ou None pour creer

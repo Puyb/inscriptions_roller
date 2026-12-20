@@ -210,7 +210,7 @@ class VueTest(Donnees):
         self.client.force_login(self.user)
         self.client.cookies['course_uid'] = self.edition.key
         self.client.cookies['course_id'] = str(self.edition.id)
-        self.page = '/course/inscriptions/edition/%d/change/' % self.edition.pk
+        self.page = '/course/'
 
     def messages(self, reponse):
         return [(m.level_tag, str(m)) for m in get_messages(reponse.wsgi_request)]
@@ -292,7 +292,7 @@ class VueTest(Donnees):
         request.assert_not_called()
 
     @ACTIVE
-    def test_boutons_de_la_page(self, request):
+    def test_boutons_du_tableau_de_bord(self, request):
         page = self.client.get(self.page)
         self.assertContains(page, 'Ouvrir une bourse aux équipiers (Meet and Roll)')
         self.assertNotContains(page, 'Voir sur Meet and Roll')
@@ -305,6 +305,13 @@ class VueTest(Donnees):
         page = self.client.get(self.page)
         self.assertNotContains(page, 'Mettre à jour la bourse Meet and Roll')
         self.assertContains(page, 'Voir sur Meet and Roll')
+
+    @ACTIVE
+    def test_plus_de_bouton_dans_l_edition(self, request):
+        Edition.objects.filter(pk=self.edition.pk).update(meetnroll_uid='6hdp-2026')
+        page = self.client.get('/course/inscriptions/edition/%d/change/' % self.edition.pk)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'Meet and Roll')
 
 
 class NouvelleEditionTest(BaseTestCase):

@@ -13,6 +13,12 @@ form .aligned p { font-size: 12px; margin-top: -1px; }
 .dashboard #content { width: auto; }
 .dashboard .module.summary tr th { word-break: normal }
 .dashboard .module.icons label { color: var(--body-fg); }
+.dashboard .module.icons .meetnroll-form { display: inline; margin: 0; }
+.dashboard .module.icons .meetnroll-form button {
+    display: inline; padding: 0; border: 0; background: none; cursor: pointer;
+    font: inherit; color: var(--link-fg); text-align: inherit;
+}
+.dashboard .module.icons .meetnroll-form button label { cursor: pointer; }
 
 #equipier_set-group .add-row { display: none !important; }
 #equipier_set-group h3 .delete { display: none !important; }

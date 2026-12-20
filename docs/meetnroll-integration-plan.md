@@ -54,10 +54,10 @@ n'y est nécessaire**, sauf les deux petites propositions du §7.
 
 ## 2. Parcours de l'organisateur
 
-1. Dans `/course/`, page « Réglages de l'édition », l'organisateur voit le bouton
-   **« Ouvrir une bourse aux équipiers (Meet and Roll) »** dans les outils en haut à droite.
+1. Sur le tableau de bord de `/course/`, section « Réglage de la course », l'organisateur voit
+   le bouton **« Ouvrir une bourse aux équipiers (Meet and Roll) »**.
 2. Au clic (POST), enduroller envoie l'édition et ses catégories à Meet and Roll, puis revient
-   sur la même page avec un message :
+   sur le tableau de bord avec un message :
    - création, compte existant : « Bourse créée sur Meet and Roll. Vous en êtes propriétaire :
      [Gérer la bourse] » ;
    - création, sans compte : « Bourse créée. Un e-mail d'invitation a été envoyé à
@@ -194,9 +194,10 @@ Si un contrôle échoue, rien n'est envoyé et les messages s'affichent dans l'a
   - est réservée à `request.user.is_superuser or est_organisateur(request.user, edition.key)`.
     Sinon, `PermissionDenied`. Elle répond 404 si l'intégration est inactive ;
   - appelle `synchroniser_course`, ajoute les messages (`messages.success`, `warning`
-    ou `error`) et redirige vers la page « Réglages de l'édition ».
-- Le bouton se place dans `admin/inscriptions/edition/change_form.html`, bloc
-  `object-tools-items`, si `original` et si l'intégration est active :
+    ou `error`) et redirige vers le tableau de bord (`course:index`).
+- Le bouton se place dans le tableau de bord (`admin/dashboard.html`, section « Réglage de
+  la course », contexte ajouté par `CourseAdminSite.index`), si l'intégration est active
+  (il était d'abord dans les outils de `edition/change_form.html`, déplacé le 2026-12-20) :
   - un petit `<form method="post">` avec le bouton « Ouvrir une bourse… » ou « Mettre à
     jour… » ;
   - si `meetnroll_uid` est renseigné, un lien `target="_blank" rel="noopener"` « Voir sur Meet
